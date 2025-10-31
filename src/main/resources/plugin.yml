@@ -1,0 +1,16 @@
+name: Atom
+version: '${version}'
+main: org.zapenator.atom.Atom
+api-version: '1.21'
+commands:
+  cog:
+    description: Gives you a mechanical cog item
+    usage: /<command>
+    aliases: [getcog]
+  wrench:
+    description: Gives you a mechanical wrench tool
+    usage: /<command>
+    aliases: [getwrench]
+  removecogs:
+    description: Removes all cogs from the world
+    usage: /<command>
