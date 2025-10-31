@@ -9,12 +9,12 @@ import java.util.Map;
 /**
  * Registry for all custom block types
  */
-public class BlockRegistry {
+public class CustomBlockRegistry {
     private final Atom plugin;
     private final Map<String, BlockType> blockTypes;
     private final Map<NamespacedKey, String> keyToIdentifier;
 
-    public BlockRegistry(Atom plugin) {
+    public CustomBlockRegistry(Atom plugin) {
         this.plugin = plugin;
         this.blockTypes = new HashMap<>();
         this.keyToIdentifier = new HashMap<>();

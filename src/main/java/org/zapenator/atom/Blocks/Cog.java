@@ -11,60 +11,61 @@ import org.bukkit.entity.ItemDisplay;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.scheduler.BukkitRunnable;
-import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.zapenator.atom.Atom;
 
-import java.util.UUID;
-
-public class Cog {
-    private final Location spawnLocation;  // Where entities spawn (center of block)
-    private final Location blockLocation;  // Exact block coordinates for barrier
-    private final BlockFace blockFace;
-    private UUID interactionUUID;
-    private UUID displayUUID;
-    private boolean isPowerSource;  // Whether this cog is a power source
-    private boolean isPowered;      // Whether this cog is currently powered (by adjacent cogs or as source)
-    private int rotationDirection;  // 1 for clockwise, -1 for counter-clockwise
+public class Cog extends CustomBlock {
+    private boolean isPowerSource;
+    private boolean isPowered;
+    private int rotationDirection;
 
     // Constructor for initial placement
     public Cog(Location spawnLocation, Location blockLocation, BlockFace blockFace) {
-        this.spawnLocation = spawnLocation.clone();
-        this.blockLocation = blockLocation.clone();
-        this.blockFace = blockFace;
+        super(spawnLocation, blockLocation, blockFace);
         this.isPowerSource = false;
         this.isPowered = false;
-        this.rotationDirection = 1;  // Default clockwise
+        this.rotationDirection = 1;
     }
     
     // Constructor for loading from file
     public Cog(Location spawnLocation, BlockFace blockFace, boolean isPowerSource) {
-        this.spawnLocation = spawnLocation.clone();
-        // Calculate block location from spawn location
-        this.blockLocation = new Location(
-            spawnLocation.getWorld(),
-            spawnLocation.getBlockX(),
-            spawnLocation.getBlockY(),
-            spawnLocation.getBlockZ()
-        );
-        this.blockFace = blockFace;
+        super(spawnLocation, blockFace);
         this.isPowerSource = isPowerSource;
-        this.isPowered = isPowerSource;  // Power sources are always powered
-        this.rotationDirection = 1;  // Default clockwise
+        this.isPowered = isPowerSource;
+        this.rotationDirection = 1;
     }
 
-    /**
-     * Spawns the cog entities in the world
-     */
+    @Override
+    public String getBlockType() {
+        return "cog";
+    }
+
+    @Override
+    public String serialize() {
+        return String.format("%s;%f;%f;%f;%s;%b",
+            spawnLocation.getWorld().getName(),
+            spawnLocation.getX(),
+            spawnLocation.getY(),
+            spawnLocation.getZ(),
+            blockFace.name(),
+            isPowerSource
+        );
+    }
+
+    @Override
+    public void update(float globalAngle) {
+        updateRotation(globalAngle);
+    }
+
+    @Override
     public void spawn(Atom plugin) {
         // First, remove any existing entities at this location
         cleanupExistingEntities();
         
         // Place barrier block using the exact block location with a 1-tick delay
-        // This ensures the BlockPlaceEvent is fully cancelled first
         new BukkitRunnable() {
             @Override
             public void run() {
@@ -86,6 +87,10 @@ public class Cog {
         }
 
         display.setItemStack(diamondItem);
+        
+        // Set interpolation to 0 to prevent unwanted animations
+        display.setInterpolationDuration(0);
+        display.setInterpolationDelay(0);
 
         // Get the initial orientation based on the face
         AxisAngle4f initialRotation = getInitialRotationFromFace(blockFace);
@@ -115,7 +120,7 @@ public class Cog {
      * Updates the cog's rotation based on a global angle
      */
     public void updateRotation(float globalAngle) {
-        if (!isPowered) return;  // Don't rotate if not powered
+        if (!isPowered) return;
         
         Entity entity = Bukkit.getEntity(displayUUID);
         if (!(entity instanceof ItemDisplay)) return;
@@ -124,7 +129,6 @@ public class Cog {
         if (display.isDead() || !display.isValid()) return;
 
         AxisAngle4f baseRotation = getInitialRotationFromFace(blockFace);
-        // Apply rotation direction (negative angle for counter-clockwise)
         AxisAngle4f spinRotation = new AxisAngle4f(globalAngle * rotationDirection, 0, 1, 0);
         AxisAngle4f combinedRotation = combineRotations(baseRotation, spinRotation);
 
@@ -143,17 +147,17 @@ public class Cog {
      */
     public void togglePowerSource() {
         this.isPowerSource = !this.isPowerSource;
-        this.isPowered = this.isPowerSource;  // Power sources are always powered
+        this.isPowered = this.isPowerSource;
         
-        // Update the model while preserving transformation
+        // Update the model
         Entity entity = Bukkit.getEntity(displayUUID);
         if (entity instanceof ItemDisplay) {
             ItemDisplay display = (ItemDisplay) entity;
-            
+        
             // Store the current transformation
             Transformation currentTransform = display.getTransformation();
-            
-            // Update the item stack
+        
+            // Create new item with updated model
             ItemStack diamondItem = new ItemStack(Material.DIAMOND);
             ItemMeta diamondMeta = diamondItem.getItemMeta();
             if (diamondMeta != null) {
@@ -162,21 +166,23 @@ public class Cog {
                 diamondMeta.setCustomModelDataComponent(component);
                 diamondItem.setItemMeta(diamondMeta);
             }
+        
+            // Set interpolation duration to 0 to prevent animation
+            display.setInterpolationDuration(0);
+            display.setInterpolationDelay(0);
+        
+            // Update item and restore transformation
             display.setItemStack(diamondItem);
-            
-            // Restore the transformation
             display.setTransformation(currentTransform);
+        
+            // Immediately teleport to ensure it stays in place
+            display.teleport(display.getLocation());
         }
     }
 
-    /**
-     * Removes any existing ItemDisplay or Interaction entities at this location
-     */
     private void cleanupExistingEntities() {
-        // Check in a small radius around the spawn location for existing cog entities
         for (Entity entity : spawnLocation.getWorld().getNearbyEntities(spawnLocation, 0.5, 0.5, 0.5)) {
             if (entity instanceof ItemDisplay || entity instanceof Interaction) {
-                // Check if it's at the exact same location
                 if (entity.getLocation().distance(spawnLocation) < 0.1) {
                     entity.remove();
                 }
@@ -184,11 +190,8 @@ public class Cog {
         }
     }
 
-    /**
-     * Removes the cog from the world
-     */
+    @Override
     public void remove() {
-        // Remove entities
         Entity interaction = Bukkit.getEntity(interactionUUID);
         if (interaction != null) {
             interaction.remove();
@@ -199,15 +202,12 @@ public class Cog {
             display.remove();
         }
 
-        // Remove barrier block using exact block location
         if (blockLocation.getBlock().getType() == Material.BARRIER) {
             blockLocation.getBlock().setType(Material.AIR);
         }
     }
 
-    /**
-     * Checks if the cog's entities are still valid
-     */
+    @Override
     public boolean isValid() {
         Entity interaction = Bukkit.getEntity(interactionUUID);
         Entity display = Bukkit.getEntity(displayUUID);
@@ -238,26 +238,6 @@ public class Cog {
     }
 
     // Getters and setters
-    public Location getLocation() {
-        return spawnLocation;
-    }
-
-    public Location getBlockLocation() {
-        return blockLocation;
-    }
-
-    public BlockFace getBlockFace() {
-        return blockFace;
-    }
-
-    public UUID getInteractionUUID() {
-        return interactionUUID;
-    }
-
-    public UUID getDisplayUUID() {
-        return displayUUID;
-    }
-
     public boolean isPowerSource() {
         return isPowerSource;
     }
@@ -274,7 +254,6 @@ public class Cog {
     }
 
     public void setPowered(boolean powered) {
-        // Power sources are always powered
         if (isPowerSource) {
             this.isPowered = true;
         } else {
@@ -290,17 +269,10 @@ public class Cog {
         this.rotationDirection = direction;
     }
 
-    /**
-     * Checks if this cog is on the same axis as another cog (beam connection)
-     * Same axis means they share the same orientation (both UP/DOWN, both NORTH/SOUTH, or both EAST/WEST)
-     */
     public boolean isSameAxisAs(Cog other) {
         return getAxis(this.blockFace).equals(getAxis(other.blockFace));
     }
 
-    /**
-     * Gets the axis of a block face
-     */
     private String getAxis(BlockFace face) {
         switch (face) {
             case UP:
@@ -317,11 +289,6 @@ public class Cog {
         }
     }
 
-    /**
-     * Checks if the connection to another cog is along this cog's rotation axis
-     * @param other The other cog
-     * @return true if connected along the rotation axis (shaft connection)
-     */
     public boolean isConnectedAlongAxis(Cog other) {
         Location thisLoc = this.getBlockLocation();
         Location otherLoc = other.getBlockLocation();
@@ -332,16 +299,12 @@ public class Cog {
         
         String axis = getAxis(this.blockFace);
         
-        // Check if the connection is along the rotation axis
         switch (axis) {
             case "Y":
-                // UP/DOWN cogs: connected along Y-axis if dy > 0 and dx=0, dz=0
                 return dy > 0 && dx == 0 && dz == 0;
             case "Z":
-                // NORTH/SOUTH cogs: connected along Z-axis if dz > 0 and dx=0, dy=0
                 return dz > 0 && dx == 0 && dy == 0;
             case "X":
-                // EAST/WEST cogs: connected along X-axis if dx > 0 && dy=0, dz=0
                 return dx > 0 && dy == 0 && dz == 0;
             default:
                 return false;

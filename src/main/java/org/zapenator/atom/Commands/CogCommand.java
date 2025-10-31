@@ -22,7 +22,7 @@ public class CogCommand implements CommandExecutor {
         }
 
         Player player = (Player) sender;
-        plugin.getBlockManager().giveCogItem(player);
+        plugin.getBlockManager().giveBlockItem(player, "cog");
 
         return true;
     }

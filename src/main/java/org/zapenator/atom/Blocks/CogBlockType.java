@@ -10,10 +10,10 @@ import org.zapenator.atom.Atom;
 /**
  * Block type definition for Cogs
  */
-public class CogCustomBlockType implements CustomBlockType {
+public class CogBlockType implements BlockType {
     private final Atom plugin;
 
-    public CogCustomBlockType(Atom plugin) {
+    public CogBlockType(Atom plugin) {
         this.plugin = plugin;
     }
 

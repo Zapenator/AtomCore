@@ -14,13 +14,13 @@ import java.util.Map;
 /**
  * Manages saving/loading of all custom blocks
  */
-public class BlockDataManager {
+public class CustomBlockDataManager {
     private final Atom plugin;
-    private final BlockRegistry registry;
+    private final CustomBlockRegistry registry;
     private final File dataFile;
     private FileConfiguration dataConfig;
 
-    public BlockDataManager(Atom plugin, BlockRegistry registry) {
+    public CustomBlockDataManager(Atom plugin, CustomBlockRegistry registry) {
         this.plugin = plugin;
         this.registry = registry;
         this.dataFile = new File(plugin.getDataFolder(), "blocks.yml");

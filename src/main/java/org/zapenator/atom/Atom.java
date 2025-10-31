@@ -1,7 +1,7 @@
 package org.zapenator.atom;
 
 import org.bukkit.plugin.java.JavaPlugin;
-import org.zapenator.atom.Blocks.BlockManager;
+import org.zapenator.atom.Blocks.CustomBlockManager;
 import org.zapenator.atom.Commands.CogCommand;
 import org.zapenator.atom.Commands.RemoveCogsCommand;
 import org.zapenator.atom.Commands.WrenchCommand;
@@ -9,14 +9,14 @@ import org.zapenator.atom.Commands.WrenchCommand;
 public final class Atom extends JavaPlugin {
 
     private static Atom instance;
-    private BlockManager blockManager;
+    private CustomBlockManager blockManager;
 
     @Override
     public void onEnable() {
         instance = this;
         
         // Initialize managers
-        blockManager = new BlockManager(this);
+        blockManager = new CustomBlockManager(this);
         
         // Register commands
         CogCommand cogCommand = new CogCommand(this);
@@ -33,10 +33,9 @@ public final class Atom extends JavaPlugin {
 
     @Override
     public void onDisable() {
-        // Stop global rotation timer
         if (blockManager != null) {
-            blockManager.stopGlobalRotation();
-            blockManager.saveCogs();
+            blockManager.stopGlobalUpdate();
+            blockManager.saveBlocks();
         }
         
         getLogger().info("Atom plugin has been disabled!");
@@ -46,7 +45,7 @@ public final class Atom extends JavaPlugin {
         return instance;
     }
     
-    public BlockManager getBlockManager() {
+    public CustomBlockManager getBlockManager() {
         return blockManager;
     }
 }

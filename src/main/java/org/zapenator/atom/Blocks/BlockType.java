@@ -7,7 +7,7 @@ import org.bukkit.block.BlockFace;
 /**
  * Interface for defining custom block types
  */
-public interface CustomBlockType {
+public interface BlockType {
     
     /**
      * Gets the unique identifier for this block type

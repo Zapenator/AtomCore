@@ -15,8 +15,8 @@ public class RemoveCogsCommand implements CommandExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        plugin.getBlockManager().removeAllCogs();
-        sender.sendMessage("§aAll cogs have been removed!");
+        plugin.getBlockManager().removeAllBlocks();
+        sender.sendMessage("§aAll blocks have been removed!");
         return true;
     }
 }
